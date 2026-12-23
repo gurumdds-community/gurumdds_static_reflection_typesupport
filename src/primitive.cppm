@@ -2,14 +2,11 @@ module;
 
 #include <meta>
 
-#include <concepts>
-#include <array>
-#include <string>
-#include <type_traits>
-#include <vector>
 #include <gurumdds/dds.h>
 
 export module gurumdds.reflection;
+
+import std;
 
 namespace dds::detail {
 template <typename T>
@@ -51,7 +48,7 @@ export namespace dds {
 template <detail::IDL T>
 class TypeSupport;
 
-template<typename T>
+template <typename T>
 struct Writer {
 public:
 	dds_ReturnCode_t operator()(const T* data, dds_InstanceHandle_t handle = dds_HANDLE_NIL) const {
@@ -96,25 +93,24 @@ public:
 	}
 
 private:
-    //나중에 build 헬퍼 함수들 전부 따로 빌더 클래스로 뺄 것.
-
-    static consteval std::string Header(){
+	// 나중에 build 헬퍼 함수들 전부 따로 빌더 클래스로 뺄 것.
+	static consteval std::string Header() {
 		std::string header = "!a{(type=";
-        header += std::meta::identifier_of(^^T);
+		header += std::meta::identifier_of(^^T);
 		header += ",member=";
 
-        constexpr std::size_t count = MemberCount();
-	    std::size_t div = 1;
-        
-        while(div <= count / 10){
-            div *= 10;
-        }
+		constexpr std::size_t count = MemberCount();
+		std::size_t div = 1;
 
-        for(std::size_t d = div; d; d/=10){
+		while(div <= count / 10) {
+			div *= 10;
+		}
+
+		for(std::size_t d = div; d; d /= 10) {
 			header += char('0' + (count / d) % 10);
 		}
 
-        header += ",topic)";
+		header += ",topic)";
 
 		return header;
 	}
@@ -128,37 +124,35 @@ private:
 		return std::meta::extent(std::meta::type_of(arr), 0);
 	}
 
-    // 이해할 수 없지만 for 문 순회는 컴파일 타임 평가가 안됨
-    // 어쩔 수 없이 템플릿 상수 인자로 돌려야함
-    template <std::size_t I>
-    static consteval std::string FieldAt(){
+	// 이해할 수 없지만 for 문 순회는 컴파일 타임 평가가 안됨
+	// 어쩔 수 없이 템플릿 상수 인자로 돌려야함
+	template <std::size_t I>
+	static consteval std::string FieldAt() {
 		static constexpr auto members = std::define_static_array(
 		    std::define_static_array(std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::current())));
 
 		constexpr auto member = members[I];
-        static_assert(std::meta::is_public(member);
-        static_assert(!std::meta::is_bit_field(member));
+		static_assert(std::meta::is_public(member));
+		static_assert(!std::meta::is_bit_field(member));
 
-        std::string field;
-        field += detail::GetTypeCode<member>();
-        field += "(name=";
-        field += std::meta::identifier_of(member);
-        field += ')';
+		std::string field;
+		field += detail::GetTypeCode<member>();
+		field += "(name=";
+		field += std::meta::identifier_of(member);
+		field += ')';
 
-        return field;
+		return field;
 	}
 
-    template <std::size_t... I>
-    static consteval auto Build(std::index_sequnece<I...>){
+	template <std::size_t... I>
+	static consteval auto Build(std::index_sequence<I...>) {
 		return std::array<const char*, sizeof...(I) + 1>{
 		    std::define_static_string(Header()), std::define_static_string(FieldAt<I>())...};
 	}
 
 	static consteval auto MakeMetadata() {
-
+		return Build(std::make_index_sequence<MemberCount()>{});
 	}
 };
-
-
 
 } // namespace dds
