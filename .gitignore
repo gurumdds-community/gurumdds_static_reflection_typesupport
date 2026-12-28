@@ -1,5 +1,6 @@
 /tags
 /memo.txt
+build.sh
 
 # CMake and build directories
 /build/

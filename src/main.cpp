@@ -1,10 +1,5 @@
-import std;
+#include "reflection.hpp"
 
-struct foo{
-    int number;
-};
-
-int main(void){
-
-    return 0;
+int main() {
+	return 0;
 }

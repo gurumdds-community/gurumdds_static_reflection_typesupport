@@ -19,19 +19,18 @@ endif()
 find_path(GURUMDDS_INCLUDE_DIR NAMES gurumdds/dds.h REQUIRED)
 find_library(GURUMDDS_LIBRARY NAMES gurumdds REQUIRED)
 
-add_library(gurumdds_static_reflection STATIC)
-set_target_properties(gurumdds_static_reflection PROPERTIES
-    CXX_EXTENSIONS OFF
+add_library(gurumdds_static_reflection INTERFACE)
+target_sources(gurumdds_static_reflection INTERFACE
+    FILE_SET HEADERS
+    BASE_DIRS src
+    FILES src/reflection.hpp
 )
-target_compile_features(gurumdds_static_reflection PUBLIC cxx_std_26)
-target_compile_options(gurumdds_static_reflection PUBLIC
-    -freflection
-)
-target_include_directories(gurumdds_static_reflection PRIVATE "${GURUMDDS_INCLUDE_DIR}")
-target_link_libraries(gurumdds_static_reflection PUBLIC "${GURUMDDS_LIBRARY}")
+target_compile_features(gurumdds_static_reflection INTERFACE cxx_std_26)
+target_compile_options(gurumdds_static_reflection INTERFACE -freflection)
+target_include_directories(gurumdds_static_reflection INTERFACE "${GURUMDDS_INCLUDE_DIR}")
+target_link_libraries(gurumdds_static_reflection INTERFACE "${GURUMDDS_LIBRARY}")
 
-# import std;는 컴파일러 자체의 libstdc++를 사용하므로, 실행 파일이 실행 시점에
-# 런타임 라이브러리(GLIBCXX_3.4.36 등)를 찾을 수 있도록 rpath를 전파한다.
+# 실행 파일이 빌드에 사용한 GCC의 libstdc++를 찾을 수 있도록 rpath를 전파한다.
 execute_process(
     COMMAND "${CMAKE_CXX_COMPILER}" --print-file-name=libstdc++.so.6
     OUTPUT_VARIABLE GCC_LIBSTDCXX
@@ -40,10 +39,12 @@ execute_process(
 file(REAL_PATH "${GCC_LIBSTDCXX}" GCC_LIBSTDCXX)
 get_filename_component(GCC_LIBSTDCXX_DIR "${GCC_LIBSTDCXX}" DIRECTORY)
 if(IS_ABSOLUTE "${GCC_LIBSTDCXX_DIR}")
-    target_link_options(gurumdds_static_reflection PUBLIC "-Wl,-rpath,${GCC_LIBSTDCXX_DIR}")
+    target_link_options(gurumdds_static_reflection INTERFACE "-Wl,-rpath,${GCC_LIBSTDCXX_DIR}")
 endif()
 
-target_sources(gurumdds_static_reflection PUBLIC
-    FILE_SET CXX_MODULES
-    FILES src/primitive.cppm
+add_executable(gurumdds_reflection_demo src/main.cpp)
+target_link_libraries(gurumdds_reflection_demo PRIVATE gurumdds_static_reflection)
+set_target_properties(gurumdds_reflection_demo PROPERTIES
+    CXX_EXTENSIONS OFF
+    CXX_SCAN_FOR_MODULES OFF
 )

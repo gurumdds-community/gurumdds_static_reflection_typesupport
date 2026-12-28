@@ -4,10 +4,9 @@
 - primitive type, enum, static array, nested struct
 - key, id, final, appendable, mutable, DDS type <- (annotation 활용)
 - bounded string, sequnece, optional, external
-- union, 상속, alias
+- union, alias, 상속(어노테이션으로 우회하기)
+
+
+
 (후순위)
 - 재귀 타입, 스키마 진화
-
-미구현 :
-- typedef <- (C++ 코드 상에서 원래 타입으로 바뀔 것이므로 static reflection에선 무의미함.)
-
