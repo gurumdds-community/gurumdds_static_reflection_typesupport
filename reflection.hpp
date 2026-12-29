@@ -22,16 +22,19 @@
 2.스키마 진화
 */
 
-namespace dds {
+namespace dds::static_reflection {
+struct idl_t{};
+inline constexpr idl_t idl{};
+
 /*
-struct [[= dds::final, = dds::nested]] Point {
+struct [[= dds::static_reflection::idl, = dds::static_reflection::final, = dds::static_reflection::nested]] Point {
     int x;
 };
 
-struct [[= dds::topic, = dds::modifiable]] Sample {
-    [[= dds::id{10}, = dds::key]] int device;
-    [[= dds::id{20}]] Point points[2];
-    [[= dds::id{21}]] int value;
+struct [[= dds::static_reflection::idl, = dds::static_reflection::modifiable]] Sample {
+    [[= dds::static_reflection::id{10}, = dds::static_reflection::key]] int device;
+    [[= dds::static_reflection::id{20}]] Point points[2];
+    [[= dds::static_reflection::id{21}]] int value;
 };
 */
 struct key_t {};
@@ -75,18 +78,19 @@ inline constexpr extensibility final{extensibility::final};
 inline constexpr extensibility appendable{extensibility::appendable};
 inline constexpr extensibility modifiable{extensibility::modifiable};
 
-enum class type_kind { topic, nested };
-inline constexpr type_kind topic{type_kind::topic};
+enum class type_kind { nested };
 inline constexpr type_kind nested{type_kind::nested};
-} // namespace dds
+} // namespace dds::static_reflection
 
-namespace dds::detail {
+namespace dds::static_reflection::detail {
 template <typename T>
-concept idl =
-    std::is_class_v<T> && std::is_aggregate_v<T> && std::is_standard_layout_v<T> && std::is_trivially_copyable_v<T>;
-} // namespace dds::detail
+concept is_idl =
+    std::is_class_v<T> && std::is_aggregate_v<T> && std::is_standard_layout_v<T> &&
+    std::is_trivially_copyable_v<T> &&
+    (std::meta::annotations_of_with_type(^^T, ^^idl_t).size() == 1);
+} // namespace dds::static_reflection::detail
 
-namespace dds::detail::utils {
+namespace dds::static_reflection::detail::utils {
 template <typename T>
 consteval auto get_typename() {
 	return std::meta::display_string_of(^^T);
@@ -117,9 +121,9 @@ struct fixed_string {
 		return {chars, N - 1};
 	}
 };
-} // namespace dds::detail::utils
+} // namespace dds::static_reflection::detail::utils
 
-namespace dds::detail::primitive {
+namespace dds::static_reflection::detail::primitive {
 template <typename T>
 consteval char get_typecode() {
 	if constexpr (std::same_as<T, bool>)
@@ -149,9 +153,9 @@ consteval char get_typecode() {
 	else
 		static_assert(sizeof(T) == 0, "unsupported primitive type");
 }
-} // namespace dds::detail::primitive
+} // namespace dds::static_reflection::detail::primitive
 
-namespace dds::detail::enumerator {
+namespace dds::static_reflection::detail::enumerator {
 template <typename E>
 inline constexpr unsigned int enum_bit_bound{0};
 
@@ -217,13 +221,13 @@ dds_TypeSupport* enum_type_support() {
 
 	return support;
 }
-} // namespace dds::detail::enumerator
+} // namespace dds::static_reflection::detail::enumerator
 
-namespace dds::detail::sequence {
+namespace dds::static_reflection::detail::sequence {
 template <typename T>
 struct native;
 
-template <idl T>
+template <is_idl T>
 struct native<T> {
 	using type = dds_DataSeq;
 };
@@ -253,9 +257,9 @@ REFLECTION_SEQUENCE_NATIVE(dds_Float)
 REFLECTION_SEQUENCE_NATIVE(dds_Double)
 REFLECTION_SEQUENCE_NATIVE(dds_String)
 #undef REFLECTION_SEQUENCE_NATIVE
-} // namespace dds::detail::sequence
+} // namespace dds::static_reflection::detail::sequence
 
-namespace dds {
+namespace dds::static_reflection {
 template <typename T>
 struct sequence {
 	using element_type = std::remove_cv_t<T>;
@@ -263,14 +267,14 @@ struct sequence {
 
 	native_type* native{};
 };
-} // namespace dds
+} // namespace dds::static_reflection
 
-namespace dds::detail::sequence {
+namespace dds::static_reflection::detail::sequence {
 template <typename T>
 inline constexpr bool is_sequence_v{false};
 
 template <typename T>
-inline constexpr bool is_sequence_v<::dds::sequence<T>>{true};
+inline constexpr bool is_sequence_v<::dds::static_reflection::sequence<T>>{true};
 
 template <typename T>
 concept is_sequence = is_sequence_v<std::remove_cv_t<T>>;
@@ -283,9 +287,9 @@ consteval auto element_or_self() {
 		return std::type_identity<T>{};
 	}
 }
-} // namespace dds::detail::sequence
+} // namespace dds::static_reflection::detail::sequence
 
-namespace dds::detail::annotation {
+namespace dds::static_reflection::detail::annotation {
 template <std::meta::info Entity, typename A>
 consteval std::optional<A> annotation_value() {
 	constexpr auto count{std::meta::annotations_of_with_type(Entity, ^^A).size()};
@@ -300,16 +304,16 @@ consteval std::optional<A> annotation_value() {
 }
 
 template <std::meta::info Member>
-concept is_optional = annotation_value<Member, ::dds::optional_t>().has_value();
+concept is_optional = annotation_value<Member, ::dds::static_reflection::optional_t>().has_value();
 
 template <std::meta::info Member>
-concept is_external = annotation_value<Member, ::dds::external_t>().has_value();
+concept is_external = annotation_value<Member, ::dds::static_reflection::external_t>().has_value();
 
 template <std::meta::info Member>
 concept indirect = is_optional<Member> || is_external<Member>;
 
 template <typename T>
-concept is_variant = annotation_value<^^T, ::dds::variant_t>().has_value();
+concept is_variant = annotation_value<^^T, ::dds::static_reflection::variant_t>().has_value();
 
 template <std::meta::info Member>
 using field_value_t = std::conditional_t<indirect<Member>,
@@ -318,12 +322,12 @@ using field_value_t = std::conditional_t<indirect<Member>,
 
 template <std::meta::info Member>
 consteval std::string field_attributes() {
-	constexpr auto id{annotation_value<Member, ::dds::id>()};
-	constexpr bool key{annotation_value<Member, ::dds::key_t>().has_value()};
-	constexpr auto bound{annotation_value<Member, ::dds::bound>()};
+	constexpr auto id{annotation_value<Member, ::dds::static_reflection::id>()};
+	constexpr bool key{annotation_value<Member, ::dds::static_reflection::key_t>().has_value()};
+	constexpr auto bound{annotation_value<Member, ::dds::static_reflection::bound>()};
 
 	static_assert(!indirect<Member> || std::is_pointer_v<typename [:std::meta::type_of(Member):]>,
-        "dds::option requires a pointer field");
+        "dds::static_reflection::option requires a pointer field");
 	static_assert(!(is_optional<Member> && key), "a DDS key cannot be optional");
 
 	std::string attributes;
@@ -332,8 +336,8 @@ consteval std::string field_attributes() {
 		using field_type = field_value_t<Member>;
 		static_assert(std::same_as<std::remove_cv_t<field_type>, dds_String> ||
 		                  sequence::is_sequence<field_type>,
-		              "dds::bound requires a string or sequence field");
-		static_assert(bound->value > 0, "dds::bound must be positive");
+		              "dds::static_reflection::bound requires a string or sequence field");
+		static_assert(bound->value > 0, "dds::static_reflection::bound must be positive");
 
 		attributes += "maximum=";
 		attributes += utils::decimal_to_string(bound->value);
@@ -363,9 +367,9 @@ consteval std::string field_attributes() {
 
 	return attributes;
 }
-} // namespace dds::detail::annotation
+} // namespace dds::static_reflection::detail::annotation
 
-namespace dds {
+namespace dds::static_reflection {
 template <detail::utils::fixed_string Alias, typename Original, std::uint32_t Max = 0>
 struct type_def {
 	using value_type = Original;
@@ -419,17 +423,22 @@ struct type_def {
 };
 
 #define TYPEDEF(alias, ...) \
-	using alias = ::dds::type_def<#alias, __VA_ARGS__>;
+	using alias = ::dds::static_reflection::type_def<#alias, __VA_ARGS__>;
 
 namespace detail::type_def {
 template <typename T>
 inline constexpr bool is_type_def{false};
 
-template <::dds::detail::utils::fixed_string Alias, typename Original, std::uint32_t Max>
-inline constexpr bool is_type_def<::dds::type_def<Alias, Original, Max>>{true};
+template <::dds::static_reflection::detail::utils::fixed_string Alias, typename Original, std::uint32_t Max>
+inline constexpr bool is_type_def<::dds::static_reflection::type_def<Alias, Original, Max>>{true};
 } // namespace detail::type_def
 
-template <detail::idl T>
+namespace detail {
+template <typename T>
+concept supported_type = is_idl<T> || type_def::is_type_def<T>;
+} // namespace detail
+
+template <detail::supported_type T>
 class type_support;
 
 template <typename T>
@@ -454,7 +463,7 @@ private:
 	friend class type_support<T>;
 };
 
-template <detail::idl T>
+template <detail::supported_type T>
 class type_support {
 public:
 	dds_TypeSupport* handle() const {
@@ -466,7 +475,7 @@ public:
 	}
 
 private:
-	template <detail::idl U>
+	template <detail::supported_type U>
 	friend class type_support;
 
 	template <bool Topic>
@@ -527,22 +536,22 @@ private:
 			}
 		}
 
-		constexpr auto kind{detail::annotation::annotation_value<^^T, ::dds::type_kind>()};
-		constexpr auto ext{detail::annotation::annotation_value<^^T, ::dds::extensibility>()};
+		constexpr auto kind{detail::annotation::annotation_value<^^T, ::dds::static_reflection::type_kind>()};
+		constexpr auto ext{detail::annotation::annotation_value<^^T, ::dds::static_reflection::extensibility>()};
 
-		if constexpr (kind ? *kind == ::dds::topic : Topic) {
+		if constexpr (Topic && kind != ::dds::static_reflection::nested) {
 			row += ",topic";
 		}
 
-		if constexpr (ext == ::dds::final) {
+		if constexpr (ext == ::dds::static_reflection::final) {
 			row += ",final";
-		} else if constexpr (ext == ::dds::appendable) {
+		} else if constexpr (ext == ::dds::static_reflection::appendable) {
 			row += ",appendable";
-		} else if constexpr (ext == ::dds::modifiable) {
+		} else if constexpr (ext == ::dds::static_reflection::modifiable) {
 			row += ",mutable";
 		}
 
-		if constexpr (kind == ::dds::nested) {
+		if constexpr (kind == ::dds::static_reflection::nested) {
 			row += ",nested";
 		}
 
@@ -553,10 +562,10 @@ private:
 
 	template <std::meta::info Member, typename D>
 	static consteval void append_case_attributes(std::string& attributes){
-		using label = ::dds::when<D>;
+		using label = ::dds::static_reflection::when<D>;
 
 		constexpr auto count{std::meta::annotations_of_with_type(Member, ^^label).size()};
-		constexpr bool fallback{detail::annotation::annotation_value<Member, ::dds::fallback_t>().has_value()};
+		constexpr bool fallback{detail::annotation::annotation_value<Member, ::dds::static_reflection::fallback_t>().has_value()};
 
 		static_assert(count > 0 || fallback, "DDS union branch requires a case or default");
 
@@ -634,16 +643,16 @@ private:
 		constexpr auto markcnt{[=] {
 			std::size_t count{0};
 			for (auto member : members){
-				count += std::meta::annotations_of_with_type(member, ^^::dds::base_t).size();
+				count += std::meta::annotations_of_with_type(member, ^^::dds::static_reflection::base_t).size();
 			}
 
 			return count;
 		}()};
 
-		constexpr bool isfirst{!members.empty() && !std::meta::annotations_of_with_type(members.front(), ^^::dds::base_t).empty()};
+		constexpr bool isfirst{!members.empty() && !std::meta::annotations_of_with_type(members.front(), ^^::dds::static_reflection::base_t).empty()};
 
 		static_assert(markcnt == static_cast<std::size_t>(isfirst),
-			"dds::base can only appear once, on the first member");
+			"dds::static_reflection::base can only appear once, on the first member");
 		static_assert(!isfirst || !detail::annotation::is_variant<T>,
 			"a DDS union cannot inherit a struct");
 
@@ -654,13 +663,10 @@ private:
 		constexpr auto member{detail::utils::member_at<T,0>()};
 		using base = [:std::meta::type_of(member):];
 
-		static_assert(detail::idl<base> &&
-					!detail::annotation::is_variant<base> &&
-					!detail::sequence::is_sequence<base> &&
-					!detail::type_def::is_type_def<base>,
-				"dds::base requires an inline DDS struct");
+		static_assert(detail::is_idl<base> && !detail::annotation::is_variant<base>,
+				"dds::static_reflection::base requires an inline DDS struct");
 		static_assert(!detail::annotation::indirect<member>,
-				"dds::base cannot be optional or external");
+				"dds::static_reflection::base cannot be optional or external");
 
 		return std::type_identity<base>{};
 	}
@@ -673,7 +679,7 @@ private:
 		              "nested sequences and arrays of sequences are not supported");
 
 		std::string row;
-		if constexpr (std::is_enum_v<plain_type> || detail::idl<plain_type>) {
+		if constexpr (std::is_enum_v<plain_type> || detail::supported_type<plain_type>) {
 			if constexpr (detail::type_def::is_type_def<plain_type>) {
 				row = "a(type=";
 				row += plain_type::alias;
@@ -833,7 +839,7 @@ private:
 			dds_TypeSupport* child;
 			if constexpr (std::is_enum_v<dependency_type>) {
 				child = detail::enumerator::enum_type_support<dependency_type>();
-			} else if constexpr (detail::idl<dependency_type>) {
+			} else if constexpr (detail::supported_type<dependency_type>) {
 				child = type_support<dependency_type>::template handle_impl<false>();
 			} else {
 				return true;
@@ -867,11 +873,39 @@ private:
 		return build<Topic>(std::make_index_sequence<member_count()>{});
 	}
 };
-} // namespace dds
+} // namespace dds::static_reflection
 
-namespace dds::detail::sequence {
+namespace dds::static_reflection::detail::sequence {
 template <utils::fixed_string Alias, typename Original, std::uint32_t Max>
-struct native<::dds::type_def<Alias, Original, Max>>: std::conditional_t<std::is_bounded_array_v<Original>,
+struct native<::dds::static_reflection::type_def<Alias, Original, Max>>
+    : std::conditional_t<std::is_bounded_array_v<Original> || is_sequence<Original>,
                          std::type_identity<dds_DataSeq>,
                          native<Original>> {};
 }
+
+#if __has_include(<gurumdds/cpp/topic/TopicTraits.hpp>)
+#include <gurumdds/cpp/topic/TopicTraits.hpp>
+
+namespace dds::topic {
+template <::dds::static_reflection::detail::is_idl T>
+struct is_topic_type<T> {
+    enum { value = 1 };
+};
+
+template <::dds::static_reflection::detail::is_idl T>
+struct topic_type_support<T> {
+    static dds_TypeSupport* ref() {
+        return ::dds::static_reflection::type_support<T>{}.handle();
+    }
+};
+
+template <::dds::static_reflection::detail::is_idl T>
+struct topic_type_name<T> {
+    static std::string value() {
+        return std::string{
+            ::dds::static_reflection::detail::utils::get_typename<T>()
+        };
+    }
+};
+} // namespace dds::topic
+#endif

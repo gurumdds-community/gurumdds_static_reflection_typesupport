@@ -22,8 +22,8 @@ find_library(GURUMDDS_LIBRARY NAMES gurumdds REQUIRED)
 add_library(gurumdds_static_reflection INTERFACE)
 target_sources(gurumdds_static_reflection INTERFACE
     FILE_SET HEADERS
-    BASE_DIRS src
-    FILES src/reflection.hpp
+    BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+    FILES reflection.hpp
 )
 target_compile_features(gurumdds_static_reflection INTERFACE cxx_std_26)
 target_compile_options(gurumdds_static_reflection INTERFACE -freflection)
@@ -42,9 +42,7 @@ if(IS_ABSOLUTE "${GCC_LIBSTDCXX_DIR}")
     target_link_options(gurumdds_static_reflection INTERFACE "-Wl,-rpath,${GCC_LIBSTDCXX_DIR}")
 endif()
 
-add_executable(gurumdds_reflection_demo src/main.cpp)
-target_link_libraries(gurumdds_reflection_demo PRIVATE gurumdds_static_reflection)
-set_target_properties(gurumdds_reflection_demo PROPERTIES
-    CXX_EXTENSIONS OFF
-    CXX_SCAN_FOR_MODULES OFF
-)
+option(GURUMDDS_BUILD_EXAMPLES "Build the C API and PSM C++ examples" ${PROJECT_IS_TOP_LEVEL})
+if(GURUMDDS_BUILD_EXAMPLES)
+    add_subdirectory(example)
+endif()
