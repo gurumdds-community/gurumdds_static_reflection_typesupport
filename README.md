@@ -53,8 +53,6 @@ To use the header from another CMake project, add this repository with `add_subd
 
 Use `[[= reflect::idl]]` on user-defined DDS structs, including nested structs and base structs. Sample fields use GurumDDS-compatible storage, such as `dds_String` for strings and `reflect::sequence<T>` for sequences. GurumDDS rejects array-valued sequence elements, including sequences of aliases for arrays. Recursive types and schema evolution are pending.
 
-The [`idl/`](idl/) directory contains reference IDL and GurumIDL-generated code for comparing type mappings and metadata.
-
 ## License
 
 [Apache License 2.0](LICENSE).
