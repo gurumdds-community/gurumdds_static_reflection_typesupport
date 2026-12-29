@@ -78,7 +78,7 @@ inline constexpr extensibility final{extensibility::final};
 inline constexpr extensibility appendable{extensibility::appendable};
 inline constexpr extensibility modifiable{extensibility::modifiable};
 
-enum class type_kind { nested };
+enum class type_kind { topic, nested };
 inline constexpr type_kind nested{type_kind::nested};
 } // namespace dds::static_reflection
 
@@ -539,7 +539,7 @@ private:
 		constexpr auto kind{detail::annotation::annotation_value<^^T, ::dds::static_reflection::type_kind>()};
 		constexpr auto ext{detail::annotation::annotation_value<^^T, ::dds::static_reflection::extensibility>()};
 
-		if constexpr (Topic && kind != ::dds::static_reflection::nested) {
+		if constexpr (kind ? *kind == type_kind::topic : Topic) {
 			row += ",topic";
 		}
 

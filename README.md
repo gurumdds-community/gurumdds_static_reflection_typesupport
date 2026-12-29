@@ -1,6 +1,6 @@
 # GurumDDS C++26 Static Reflection TypeSupport (Without IDL Code Generation)
 
-Build GurumDDS TypeSupport from annotated C++26 structs. The header reads field types and annotations at compile time and builds the metadata that GurumDDS uses to serialize the original struct. The same sample type works with the GurumDDS C API and the PSM C++ API. The examples build directly from C++ source without an IDL generation step.
+Build GurumDDS TypeSupport from annotated C++ structs using C++26 static reflection. The header reads field types and annotations at compile time and builds the metadata that GurumDDS uses to serialize the original struct. The same sample type works with the GurumDDS C API and the PSM C++ API. The examples build directly from C++ source without an IDL generation step.
 
 ```cpp
 #include "reflection.hpp"
